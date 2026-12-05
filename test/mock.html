@@ -154,6 +154,8 @@
       const log = document.getElementById('log');
       const panel = document.getElementById('panel');
       async function stream(parts) {
+        // 사용자가 메시지를 보낸 것처럼 입력창에서 엔터를 누른다(확장은 보낸 직후의 글만 새 메시지로 본다)
+        document.querySelector('.composer textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         const msg = document.createElement('div');
         msg.className = 'msg';
         msg.innerHTML = '<div class="av"></div><div><div class="name">레아</div><div class="bubble"></div></div>';
