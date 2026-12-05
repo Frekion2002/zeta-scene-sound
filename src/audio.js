@@ -11,7 +11,7 @@
       this.ctx = opts.ctx || null;
       this.layers = new Map();
       this.timers = new Set();
-      this.vol = { amb: 0.6, sfx: 0.8, k: 1, duck: 1, muted: false };
+      this.vol = { amb: 0.35, sfx: 0.55, k: 1, duck: 1, muted: false };
       if (this.ctx) this._build();
     }
 

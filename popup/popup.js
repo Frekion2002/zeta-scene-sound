@@ -1,4 +1,4 @@
-const DEFAULTS = { enabled: true, sound: true, visual: true, intensity: 2, ambVol: 0.6, sfxVol: 0.8 };
+const DEFAULTS = { enabled: true, sound: true, visual: true, intensity: 2, ambVol: 0.35, sfxVol: 0.55 };
 
 chrome.storage.sync.get(DEFAULTS, (s) => {
   for (const id of ['enabled', 'sound', 'visual']) {
