@@ -46,12 +46,12 @@
   const scene = { weather: null, place: null, time: null, mood: null };
   let lastEvents = [];
 
-  function updateScene(res, hasText) {
+  // 날씨·장소·시간은 새로 언급될 때만 바뀐다. 분위기(scene.mood)는 부르는 쪽에서 정한다.
+  function updateScene(res) {
     if (res.weather === 'clear') scene.weather = null;
     else if (res.weather) scene.weather = res.weather;
     if (res.place) scene.place = res.place;
     if (res.time) scene.time = res.time;
-    if (hasText) scene.mood = res.mood || null;
     audio.setScene(scene);
     fx.setScene(scene);
     fx.setLabel(scene, audio.running || !settings.sound ? null : '화면을 한 번 누르면 소리가 켜집니다');
@@ -119,12 +119,25 @@
   }
 
   const norm = (s) => s.replace(/\s+/g, ' ').trim();
-  const processed = new WeakMap(); // 블록 → 마지막으로 읽은 글
+  // 블록 → { raw, a(지문), d(대사), done(지문 중 이미 읽은 길이), doneD, live(새 메시지인가) }
+  const processed = new WeakMap();
   const seenText = new Set(); // 이미 읽은 글(스크롤로 다시 그려진 옛 메시지를 거른다)
 
-  // 바뀐 블록에서 새로 생긴 글만 모은다. 글이 흘러나오며 길어지면 늘어난 부분만 읽는다.
-  function readNew() {
-    const items = [];
+  // 문장 끝: 마침표·느낌표·물음표·말줄임표(+닫는 따옴표) 뒤에 공백이나 글 끝
+  const TERM = /[.!?…]["'」』”’)]*(?=\s|$)/g;
+  function lastTerm(s) {
+    let m;
+    let last = -1;
+    TERM.lastIndex = 0;
+    while ((m = TERM.exec(s))) last = m.index + m[0].length;
+    return last;
+  }
+
+  // 화면의 글 블록을 읽어, 바뀐 블록의 지문(a)·대사(d)와 「완성된 지문의 끝(cut)」을 구한다.
+  // 제타는 *지문* 을 닫는 별표가 와야 기울임 글씨로 그리므로, 기울임 글씨는 대개 이미 완성된 지문이다.
+  // 그래도 혹시 기울임 글씨가 한 글자씩 자라면, 마지막 덩어리는 문장이 끝난 곳까지만 완성으로 본다.
+  function readBlocks() {
+    const out = [];
     let oldBottom = -Infinity; // 이미 읽은 블록 가운데 화면에서 가장 아래에 있는 위치
     for (const [block, nodes] of collect()) {
       const raw = norm(nodes.map((x) => x.nodeValue).join(''));
@@ -132,53 +145,38 @@
       const prev = processed.get(block);
       if (prev && prev.raw === raw) {
         oldBottom = Math.max(oldBottom, block.getBoundingClientRect().top);
+        out.push({ block, prev, same: true });
         continue;
       }
       let a = '';
       let d = '';
-      for (const x of nodes) {
-        if (isAction(x.parentElement)) a += x.nodeValue + ' ';
-        else d += x.nodeValue + ' ';
-      }
-      a = norm(a);
-      d = norm(d);
-      const grew = !!prev && raw.startsWith(prev.raw);
-      let da = a;
-      let dd = d;
-      if (grew) {
-        da = a.startsWith(prev.a) ? a.slice(prev.a.length) : a;
-        dd = d.startsWith(prev.d) ? d.slice(prev.d.length) : d;
-      } else if (seenText.has(raw)) {
-        processed.set(block, { raw, a, d });
-        continue;
-      }
-      processed.set(block, { raw, a, d });
-      seenText.add(raw);
-      items.push({ block, a: norm(da), d: norm(dd), grew });
+      let cut = 0;
+      nodes.forEach((x, i) => {
+        const t = x.nodeValue.replace(/\s+/g, ' ');
+        if (isAction(x.parentElement)) {
+          const start = a.length;
+          a += t + ' ';
+          if (i < nodes.length - 1) cut = a.length;
+          else {
+            const k = lastTerm(t);
+            if (k >= 0) cut = start + k;
+          }
+        } else d += t + ' ';
+      });
+      out.push({ block, prev, raw, a, d, cut, top: block.getBoundingClientRect().top });
     }
-    // 화면 위에서 아래(옛 글 → 새 글) 순서로 정렬한다. 대화창이 뒤집힌 구조여도 시간 순서가 맞도록.
-    for (const it of items) it.top = it.block.getBoundingClientRect().top;
-    items.sort((x, y) => x.top - y.top);
-    // 새 메시지는 기존 글 아래에 붙고, 스크롤로 불러온 옛 메시지는 위에 붙는다.
-    items.below = items.length > 0 && items.every((it) => it.grew || it.top >= oldBottom - 1);
-    return items;
-  }
-
-  // 지문·내레이션만 읽는다. 대사 속 「비 오면 좋겠다」 같은 말로 장면이 바뀌지 않게 하려는 것.
-  // 기울임 글씨를 전혀 안 쓰는 캐릭터는 긴 글일 때만 대사 쪽을 읽는다.
-  function readable(items) {
-    const action = items.map((i) => i.a).filter(Boolean);
-    if (action.length) return action.join('\n');
-    const d = items.map((i) => i.d).filter(Boolean).join('\n');
-    return d.length >= 80 ? d : '';
+    return { out, oldBottom };
   }
 
   // 새 메시지인지 옛 메시지인지 가른다. 위로 스크롤하면 제타가 옛 메시지를 더 불러오는데, 이걸
   // 새 메시지로 착각하면 엉뚱한 소리가 난다. 스크롤 위치로 가르려던 첫 시도는 제타 대화창 구조와
-  // 맞지 않아 새 메시지까지 막았다(12-05 실기). 그래서 「사용자가 보내거나 누른 직후」와
-  // 「글이 흘러나오며 길어지는 중」만 새 메시지로 본다.
+  // 맞지 않아 새 메시지까지 막았다(12-05 실기). 그래서 「사용자가 보내거나 누른 뒤 2분 안에,
+  // 기존 글보다 아래에 생긴 글」과 「흘러나오며 길어지는 글」만 새 메시지로 본다.
   let lastUserAction = 0;
   const LIVE_MS = 120000;
+  let msgHadAction = false; // 이번 답에서 지문을 읽었는지(지문을 안 쓰는 캐릭터 대비)
+  let msgMood = null;
+  let dialogueTail = '';
   function markAction(e) {
     if (e.type === 'keydown' && e.key !== 'Enter') return;
     if (e.type === 'pointerdown') {
@@ -186,19 +184,24 @@
       if (!b || b.closest('nav,header,#zsl-root')) return;
     }
     lastUserAction = Date.now();
+    msgHadAction = false;
+    msgMood = null;
+    dialogueTail = '';
   }
   document.addEventListener('keydown', markAction, true);
   document.addEventListener('pointerdown', markAction, true);
-  const isLive = (items) => items.below && (Date.now() - lastUserAction < LIVE_MS || items.some((i) => i.grew));
 
   // 처음 열었을 때: 불러온 대화를 옛 글부터 차례로 읽어, 마지막으로 언급된 장소·날씨·시간을 이어받는다.
-  function primeScene(items) {
+  // 옛 메시지로는 효과음을 내지 않는다.
+  function prime() {
+    const { out } = readBlocks();
+    const items = out.filter((it) => !it.same).sort((x, y) => x.top - y.top);
     const res = { weather: null, place: null, time: null, mood: null, events: [] };
-    let any = false;
     for (const it of items) {
-      const t = it.a || (it.d.length >= 80 ? it.d : '');
+      processed.set(it.block, { raw: it.raw, a: it.a, d: it.d, done: it.a.length, doneD: it.d.length, live: false });
+      seenText.add(it.raw);
+      const t = norm(it.a) || (norm(it.d).length >= 80 ? norm(it.d) : '');
       if (!t) continue;
-      any = true;
       const r = analyze(t);
       if (r.weather === 'clear') res.weather = 'clear';
       else if (r.weather) res.weather = r.weather;
@@ -206,41 +209,85 @@
       if (r.time) res.time = r.time;
       res.mood = r.mood;
     }
-    updateScene(res, any);
+    scene.mood = res.mood;
+    updateScene(res);
   }
 
-  let primed = false;
-  function scan() {
+  // 한 번 읽기. final=false 는 글이 흘러나오는 중(완성된 지문만), final=true 는 답이 끝난 뒤(남은 것 전부).
+  function pass(final) {
     fx.ensureMounted();
-    const items = readNew();
-    if (!primed) {
-      primed = true;
-      primeScene(items); // 옛 메시지로는 효과음을 내지 않는다
-      return;
+    const { out, oldBottom } = readBlocks();
+    const userRecent = Date.now() - lastUserAction < LIVE_MS;
+    const chunks = [];
+    for (const it of out) {
+      let st;
+      if (it.same) {
+        st = it.prev;
+        if (!(final && st.live && (st.done < st.a.length || st.doneD < st.d.length))) continue;
+      } else {
+        const grew = !!it.prev && it.raw.startsWith(it.prev.raw);
+        if (grew) st = { ...it.prev, raw: it.raw, a: it.a, d: it.d, live: true };
+        else {
+          const isNew = !seenText.has(it.raw) && userRecent && it.top >= oldBottom - 1;
+          st = { raw: it.raw, a: it.a, d: it.d, done: isNew ? 0 : it.a.length, doneD: isNew ? 0 : it.d.length, live: isNew };
+        }
+        seenText.add(it.raw);
+      }
+      if (st.live) {
+        const end = final ? st.a.length : Math.max(it.same ? st.done : it.cut, st.done);
+        const piece = norm(st.a.slice(st.done, end));
+        if (piece) chunks.push({ top: it.top ?? it.block.getBoundingClientRect().top, text: piece });
+        st.done = end;
+        if (final) {
+          dialogueTail += ' ' + st.d.slice(st.doneD);
+          st.doneD = st.d.length;
+        }
+      }
+      processed.set(it.block, st);
     }
-    const text = readable(items);
+    chunks.sort((x, y) => x.top - y.top);
+    let text = chunks.map((c) => c.text).join('\n');
+    if (text) msgHadAction = true;
+    // 지문을 전혀 안 쓰는 캐릭터: 답이 끝난 뒤 긴 대사만 읽는다
+    if (final && !msgHadAction && norm(dialogueTail).length >= 80) text = norm(dialogueTail);
+    if (final) dialogueTail = '';
     if (!text) return;
-    if (!isLive(items)) return; // 옛 메시지: 읽은 것으로만 표시
     const res = analyze(text);
-    updateScene(res, true);
+    if (res.mood) msgMood = res.mood;
+    scene.mood = msgMood;
+    updateScene(res);
     if (res.events.length) lastEvents = res.events;
     playEvents(res.events);
   }
 
-  // 글이 다 흘러나온 뒤(변화가 잠시 멈춘 뒤)에 읽는다.
-  let timer = 0;
-  let firstWait = true;
+  // 글이 흘러나오는 동안 0.2초마다 완성된 지문을 읽고, 변화가 0.9초 멈추면 남은 것을 마저 읽는다.
+  let primed = false;
+  let quietTimer = 0;
+  let liveTimer = 0;
   const observer = new MutationObserver(() => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      firstWait = false;
-      scan();
-    }, firstWait ? 2000 : 900);
+    if (!primed) {
+      clearTimeout(quietTimer);
+      quietTimer = setTimeout(() => {
+        primed = true;
+        prime();
+      }, 2000);
+      return;
+    }
+    if (!liveTimer) {
+      liveTimer = setTimeout(() => {
+        liveTimer = 0;
+        pass(false);
+      }, 200);
+    }
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(() => pass(true), 900);
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-  timer = setTimeout(() => {
-    firstWait = false;
-    scan();
+  quietTimer = setTimeout(() => {
+    if (!primed) {
+      primed = true;
+      prime();
+    }
   }, 2500);
 
   // ---- 소리 켜기(브라우저는 사용자가 한 번 누르거나 입력해야 소리를 낸다) ----
@@ -289,7 +336,8 @@
     if (typeof data.zslTest === 'string') {
       unlock();
       const res = analyze(data.zslTest);
-      updateScene(res, true);
+      scene.mood = res.mood;
+      updateScene(res);
       if (res.events.length) lastEvents = res.events;
       playEvents(res.events, true);
       reply({ type: 'test', res, scene: { ...scene }, layers: audio.activeLayers(), audio: audio.ctx ? audio.ctx.state : 'none' });
