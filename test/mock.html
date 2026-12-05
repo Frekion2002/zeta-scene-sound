@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>장면 소리 시험 페이지</title>
+    <link rel="stylesheet" href="../src/fx.css" />
+    <style>
+      body {
+        margin: 0;
+        background: #000;
+        color: #eee;
+        font: 15px/1.6 -apple-system, 'Apple SD Gothic Neo', sans-serif;
+        display: flex;
+        justify-content: center;
+      }
+      .col {
+        width: 480px;
+        min-height: 100vh;
+        background: #1e1e1e;
+        position: relative;
+        padding-bottom: 90px;
+      }
+      header {
+        height: 56px;
+        display: flex;
+        align-items: center;
+        padding: 0 16px;
+        font-weight: 600;
+        border-bottom: 1px solid #2a2a2a;
+      }
+      .msg {
+        display: flex;
+        gap: 8px;
+        padding: 10px 14px;
+      }
+      .av {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: #6b7c99;
+        flex: none;
+      }
+      .name {
+        font-size: 12px;
+        color: #bbb;
+      }
+      .bubble {
+        background: #2c2c2c;
+        border-radius: 12px;
+        padding: 10px 12px;
+        max-width: 340px;
+      }
+      .bubble p {
+        margin: 0 0 10px;
+      }
+      .bubble p:last-child {
+        margin: 0;
+      }
+      .bubble em {
+        color: rgba(255, 255, 255, 0.6);
+      }
+      .narr {
+        padding: 6px 18px;
+        color: #aaa;
+      }
+      .composer {
+        position: fixed;
+        bottom: 0;
+        width: 480px;
+        padding: 10px 14px;
+        background: #1e1e1e;
+        box-sizing: border-box;
+      }
+      .composer textarea {
+        width: 100%;
+        height: 40px;
+        border-radius: 20px;
+        background: #2c2c2c;
+        color: #eee;
+        border: 0;
+        padding: 10px 14px;
+        box-sizing: border-box;
+      }
+      nav {
+        position: fixed;
+        left: 12px;
+        top: 12px;
+        width: 260px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 12px;
+      }
+      nav button {
+        background: #2a2a33;
+        color: #ddd;
+        border: 1px solid #3a3a44;
+        border-radius: 6px;
+        padding: 6px 8px;
+        text-align: left;
+        cursor: pointer;
+      }
+      nav pre {
+        white-space: pre-wrap;
+        background: #111;
+        padding: 8px;
+        border-radius: 6px;
+        max-height: 50vh;
+        overflow: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <nav id="panel"><b>시험 장면</b></nav>
+    <div class="col">
+      <header data-testid="chat-header-back">레아</header>
+      <div id="log">
+        <div class="msg">
+          <div class="av"></div>
+          <div>
+            <div class="name">레아</div>
+            <div class="bubble">
+              <p><em>「버릇」이라는 말에 포크를 쥔 손끝이 떨렸다.</em></p>
+              <p>버릇.</p>
+              <p><em>그 말을 곱씹으며, 푸른 눈동자가 가늘어졌다.</em></p>
+            </div>
+          </div>
+        </div>
+        <div class="narr"><p><em>레아의 인내심이 바닥나고 있었다. 식당 안의 소음이 두 사람 사이의 긴장감과 묘하게 대비되었다.</em></p></div>
+      </div>
+      <div class="composer" data-testid="composer-input-box"><textarea placeholder="내용 입력하기"></textarea></div>
+    </div>
+
+    <script>
+      window.ZSL_FORCE = true;
+    </script>
+    <script src="../src/rules.js"></script>
+    <script src="../src/audio.js"></script>
+    <script src="../src/fx.js"></script>
+    <script src="../src/content.js"></script>
+    <script>
+      // 글이 한 글자씩 흘러나오는 것을 흉내 낸다. parts: [['A','지문'], ['D','대사']]
+      const SCENES = {
+        '비 오는 밤, 카페': [['A', '창밖에는 비가 내리고 있었다. 늦은 밤이라 카페 안에는 손님이 거의 없었다.'], ['D', '"여기 앉아."'], ['A', '그녀가 웃으며 잔을 부딪쳤다.']],
+        '노크, 문, 심장': [['A', '똑똑. 누군가 문을 두드렸다.'], ['D', '"누구세요?"'], ['A', '문이 열리자 심장이 쿵 내려앉았다.']],
+        '천둥과 폭발': [['A', '천둥이 치고 번개가 번쩍였다. 그 순간, 쾅! 굉음과 함께 유리가 깨졌다.']],
+        '기절': [['A', '눈앞이 캄캄해지며 그대로 정신을 잃었다.']],
+        '노을 진 바다': [['A', '해변에 노을이 지고 있었다. 파도가 발밑까지 밀려왔다.'], ['D', '"예쁘다."']],
+        '눈 오는 숲': [['A', '함박눈이 소복이 쌓인 숲속 오솔길을 걸었다.']],
+        '모닥불 밤': [['A', '모닥불 앞에 둘러앉았다. 별빛이 쏟아지는 밤이었다.']],
+        '비 그침, 거리': [['A', '비가 그치고 햇살이 비쳤다. 둘은 번화가를 걸었다.']],
+        '오판 시험 (아무 일도 없어야 함)': [['A', '에메랄드 눈동자가 위험하게 빛났다. 그는 정말 똑똑한 사람이었다. 분노가 폭발했다.'], ['D', '"비밀이야. 준비가 오래 걸렸거든."']],
+      };
+      const log = document.getElementById('log');
+      const panel = document.getElementById('panel');
+      async function stream(parts) {
+        const msg = document.createElement('div');
+        msg.className = 'msg';
+        msg.innerHTML = '<div class="av"></div><div><div class="name">레아</div><div class="bubble"></div></div>';
+        log.appendChild(msg);
+        const bubble = msg.querySelector('.bubble');
+        for (const [kind, text] of parts) {
+          const p = document.createElement('p');
+          const target = kind === 'A' ? p.appendChild(document.createElement('em')) : p;
+          const node = target.appendChild(document.createTextNode(''));
+          bubble.appendChild(p);
+          for (const ch of text) {
+            node.nodeValue += ch;
+            await new Promise((r) => setTimeout(r, 18));
+          }
+        }
+        window.scrollTo(0, document.body.scrollHeight);
+      }
+      for (const [name, parts] of Object.entries(SCENES)) {
+        const b = document.createElement('button');
+        b.textContent = name;
+        b.onclick = () => stream(parts);
+        panel.appendChild(b);
+      }
+      const sep = document.createElement('b');
+      sep.textContent = '소리 검사';
+      panel.appendChild(sep);
+      const check = document.createElement('button');
+      check.textContent = '효과음·환경음 오프라인 렌더 검사';
+      panel.appendChild(check);
+      const out = document.createElement('pre');
+      out.id = 'report';
+      panel.appendChild(out);
+
+      // 효과음마다 실제로 소리가 나는지(최대값·평균 크기)를 계산한다.
+      check.onclick = async () => {
+        const rows = [];
+        const measure = (buf, from) => {
+          const d = buf.getChannelData(0);
+          let peak = 0, sum = 0, n = 0;
+          for (let i = Math.floor(from * buf.sampleRate); i < d.length; i++) {
+            const v = Math.abs(d[i]);
+            if (v > peak) peak = v;
+            sum += v * v;
+            n++;
+          }
+          return { peak: peak.toFixed(3), rms: Math.sqrt(sum / n).toFixed(4) };
+        };
+        for (const name of ZSL_Audio.SFX) {
+          const off = new OfflineAudioContext(2, 44100 * 4, 44100);
+          const a = new ZSL_Audio({ ctx: off });
+          a['_sfx_' + name](0.05, a.sfxBus);
+          const buf = await off.startRendering();
+          const m = measure(buf, 0);
+          rows.push(`효과음 ${name.padEnd(9)} peak ${m.peak} rms ${m.rms}`);
+        }
+        for (const key of ZSL_Audio.LAYERS) {
+          const off = new OfflineAudioContext(2, 44100 * 5, 44100);
+          const a = new ZSL_Audio({ ctx: off });
+          a._startLayer(key);
+          const buf = await off.startRendering();
+          const m = measure(buf, 3);
+          rows.push(`환경음 ${key.padEnd(9)} peak ${m.peak} rms ${m.rms}`);
+        }
+        out.textContent = rows.join('\n');
+      };
+    </script>
+  </body>
+</html>

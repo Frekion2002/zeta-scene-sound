@@ -1,0 +1,116 @@
+/* 장면 소리 덮개. 클릭은 아래 대화 화면으로 그대로 통과한다. */
+#zsl-root {
+  --zsl-k: 1;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+#zsl-root .zsl-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 2.5s ease;
+}
+#zsl-root .zsl-canvas {
+  opacity: 1;
+  width: 100%;
+  height: 100%;
+}
+#zsl-root .zsl-on {
+  opacity: min(1, var(--zsl-k));
+}
+#zsl-root.zsl-novisual .zsl-layer {
+  display: none;
+}
+
+/* 시간대: 화면 위쪽과 가장자리에만 색을 얹어 글은 그대로 읽히게 한다 */
+#zsl-root .zsl-time-night {
+  background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(12, 22, 70, 0.55) 100%), linear-gradient(to bottom, rgba(40, 60, 140, 0.18), transparent 35%);
+}
+#zsl-root .zsl-time-dawn {
+  background: linear-gradient(to bottom, rgba(130, 120, 210, 0.22), transparent 40%);
+}
+#zsl-root .zsl-time-sunset {
+  background: linear-gradient(to bottom, rgba(255, 120, 60, 0.26), rgba(255, 90, 90, 0.06) 40%, transparent 60%);
+}
+#zsl-root .zsl-time-day {
+  background: linear-gradient(to bottom, rgba(255, 238, 190, 0.12), transparent 35%);
+}
+
+/* 분위기 */
+#zsl-root .zsl-mood-tense {
+  background: radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(0, 0, 0, 0.6) 100%);
+}
+#zsl-root .zsl-mood-warm {
+  background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(255, 110, 160, 0.2) 100%);
+}
+
+/* 순간 연출 */
+#zsl-root .zsl-flash {
+  background: #fff;
+  transition: none;
+}
+#zsl-root .zsl-black {
+  background: #000;
+  transition: none;
+}
+#zsl-root .zsl-pulse {
+  background: radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(170, 20, 40, 0.55) 100%);
+  transition: none;
+}
+
+/* 지금 장면을 알려 주는 작은 띠 */
+#zsl-root .zsl-pill {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(20, 20, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.9);
+  font: 500 12px/1.2 Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+  pointer-events: auto;
+  opacity: 0.28;
+  transition: opacity 0.6s ease;
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+}
+#zsl-root .zsl-pill.zsl-awake {
+  opacity: 1;
+}
+#zsl-root .zsl-pill button {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: inherit;
+}
+#zsl-root .zsl-pill button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+#zsl-root .zsl-replay {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.7);
+}
+#zsl-root .zsl-mute.zsl-muted .zsl-wave {
+  display: none;
+}
+#zsl-root .zsl-mute.zsl-muted {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #zsl-root .zsl-layer {
+    transition: none;
+  }
+}

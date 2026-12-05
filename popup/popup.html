@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>장면 소리</title>
+    <style>
+      body {
+        width: 260px;
+        margin: 0;
+        padding: 14px 16px 16px;
+        font: 13px/1.5 -apple-system, 'Apple SD Gothic Neo', Pretendard, sans-serif;
+        color: #e8e8ea;
+        background: #1c1c20;
+      }
+      h1 {
+        font-size: 15px;
+        margin: 0 0 2px;
+      }
+      p.sub {
+        margin: 0 0 12px;
+        color: #a0a0a8;
+        font-size: 12px;
+      }
+      label.row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 7px 0;
+        border-top: 1px solid #2c2c33;
+      }
+      input[type='range'] {
+        width: 120px;
+      }
+      .seg {
+        display: flex;
+        gap: 4px;
+      }
+      .seg button {
+        border: 1px solid #3a3a42;
+        background: #26262c;
+        color: #d0d0d6;
+        padding: 3px 9px;
+        border-radius: 6px;
+        cursor: pointer;
+        font: inherit;
+        font-size: 12px;
+      }
+      .seg button.on {
+        background: #6d5cff;
+        border-color: #6d5cff;
+        color: #fff;
+      }
+      .foot {
+        margin-top: 10px;
+        color: #8a8a92;
+        font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>장면 소리</h1>
+    <p class="sub">지문을 읽어 장면에 맞는 소리와 화면을 붙입니다.</p>
+    <label class="row">켜기 <input type="checkbox" id="enabled" /></label>
+    <label class="row">소리 <input type="checkbox" id="sound" /></label>
+    <label class="row">화면 연출 <input type="checkbox" id="visual" /></label>
+    <div class="row" style="display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid #2c2c33">
+      강도
+      <div class="seg" id="intensity">
+        <button data-v="1">약하게</button><button data-v="2">보통</button><button data-v="3">강하게</button>
+      </div>
+    </div>
+    <label class="row">환경음 크기 <input type="range" id="ambVol" min="0" max="1" step="0.05" /></label>
+    <label class="row">효과음 크기 <input type="range" id="sfxVol" min="0" max="1" step="0.05" /></label>
+    <p class="foot">제타 공식 기능이 아닌 개인 시험작입니다. 대화 내용은 이 브라우저 밖으로 보내지 않습니다.</p>
+    <script src="popup.js"></script>
+  </body>
+</html>

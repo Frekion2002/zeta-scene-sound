@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "장면 소리 for zeta",
+  "short_name": "장면 소리",
+  "version": "0.1.0",
+  "description": "제타 대화의 지문을 읽어 환경음, 효과음, 화면 연출을 붙이는 비공식 확장 프로그램",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "장면 소리",
+    "default_popup": "popup/popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://frame.pingpong.ai/*"],
+      "js": ["src/rules.js", "src/audio.js", "src/fx.js", "src/content.js"],
+      "css": ["src/fx.css"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}
