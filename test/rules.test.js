@@ -112,3 +112,10 @@ test('처음 보는 글에서 찾은 오판: 비유와 가정', () => {
   assert.equal(analyze('신화 속 혼돈과 폭풍, 사막과 전쟁의 이야기.').weather, null, '배경 설명');
   assert.equal(analyze('폭풍이 몰아치는 밤이었다.').weather, 'wind');
 });
+
+// 실제 AI 답장 시험(12-05)에서 폭발음이 잘못 난 뒤 추가
+test('몸·감정이 「폭발」하는 표현은 폭발음이 아니다', () => {
+  assert.deepEqual(ids(analyze('얼굴이 폭발했다.')), []);
+  assert.deepEqual(ids(analyze('머리가 폭발할 지경이었다.')), []);
+  assert.deepEqual(ids(analyze('창고에서 폭발이 일어났다.')), ['explosion']);
+});

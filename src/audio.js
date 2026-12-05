@@ -405,10 +405,13 @@
     }
 
     _amb_indoor(layer) {
-      // 방 안의 낮은 공기 소리. 거의 들리지 않을 만큼.
+      // 방 안의 낮은 공기 소리. 너무 작으면 무음처럼 느껴져서(12-05 실기) 은은하게 들릴 만큼 둔다.
       const src = this._loop('brown');
       layer.nodes.push(src);
-      this._chain(src, this._filter('lowpass', 180), this._gain(0.06), layer.out);
+      this._chain(src, this._filter('lowpass', 220), this._gain(0.16), layer.out);
+      const air = this._loop('pink');
+      layer.nodes.push(air);
+      this._chain(air, this._filter('bandpass', 450, 0.5), this._gain(0.025), layer.out);
     }
 
     _amb_crickets(layer) {

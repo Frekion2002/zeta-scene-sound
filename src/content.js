@@ -61,13 +61,15 @@
   const lastPlayed = new Map();
   const playedLog = []; // 시험용: 실제로 낸 효과음 기록
   const COOLDOWN = 12000;
+  // 연애 장면에서는 심장 표현이 거의 매번 나온다. 매번 울리면 피곤해서 더 길게 쉰다.
+  const COOLDOWN_BY_ID = { heartbeat: 40000 };
   function playEvents(list, force = false) {
     if (!settings.enabled) return;
     const now = Date.now();
     let i = 0;
     for (const e of list) {
       if (i >= 3) break;
-      if (!force && now - (lastPlayed.get(e.id) || 0) < COOLDOWN) continue;
+      if (!force && now - (lastPlayed.get(e.id) || 0) < (COOLDOWN_BY_ID[e.id] || COOLDOWN)) continue;
       lastPlayed.set(e.id, now);
       const delay = i * 0.7;
       audio.play(e.sfx, delay);
