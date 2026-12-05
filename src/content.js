@@ -170,10 +170,13 @@
 
   // 새 메시지인지 옛 메시지인지 가른다. 위로 스크롤하면 제타가 옛 메시지를 더 불러오는데, 이걸
   // 새 메시지로 착각하면 엉뚱한 소리가 난다. 스크롤 위치로 가르려던 첫 시도는 제타 대화창 구조와
-  // 맞지 않아 새 메시지까지 막았다(12-05 실기). 그래서 「사용자가 보내거나 누른 뒤 2분 안에,
-  // 기존 글보다 아래에 생긴 글」과 「흘러나오며 길어지는 글」만 새 메시지로 본다.
+  // 맞지 않아 새 메시지까지 막았다(12-05 실기). 지금은 「처음 보는 글이 기존 글보다 아래에 생겼는가」
+  // (새 답은 아래에, 불러온 옛 메시지는 위에 붙는다)와 「흘러나오며 길어지는 글인가」로 가른다.
+  // (처음에는 「사용자가 보낸 직후」도 조건으로 넣었으나, 제타의 보내기 동작이 대화 iframe 에서 잡히지
+  // 않아 새 답을 모두 막았다(12-05 실기). 지금은 위치만 본다. lastUserAction 은 기록용으로만 남긴다.)
   let lastUserAction = 0;
-  const LIVE_MS = 120000;
+  const recentLive = []; // 최근 새 메시지 블록 상태(블록을 다시 그렸을 때 이어 붙이기용)
+  const stats = { passes: 0, grew: 0, cont: 0, seen: 0, below: 0, above: 0 };
   let msgHadAction = false; // 이번 답에서 지문을 읽었는지(지문을 안 쓰는 캐릭터 대비)
   let msgMood = null;
   let dialogueTail = '';
@@ -217,7 +220,7 @@
   function pass(final) {
     fx.ensureMounted();
     const { out, oldBottom } = readBlocks();
-    const userRecent = Date.now() - lastUserAction < LIVE_MS;
+    stats.passes++;
     const chunks = [];
     for (const it of out) {
       let st;
@@ -226,12 +229,29 @@
         if (!(final && st.live && (st.done < st.a.length || st.doneD < st.d.length))) continue;
       } else {
         const grew = !!it.prev && it.raw.startsWith(it.prev.raw);
-        if (grew) st = { ...it.prev, raw: it.raw, a: it.a, d: it.d, live: true };
-        else {
-          const isNew = !seenText.has(it.raw) && userRecent && it.top >= oldBottom - 1;
-          st = { raw: it.raw, a: it.a, d: it.d, done: isNew ? 0 : it.a.length, doneD: isNew ? 0 : it.d.length, live: isNew };
+        // 제타가 글이 늘 때마다 블록을 새로 그려도, 앞부분이 같은 최근 글이면 이어지는 글로 본다.
+        const cont = grew ? null : recentLive.find((r) => it.raw.startsWith(r.raw) && r.raw.length >= 6);
+        if (grew) {
+          st = { ...it.prev, raw: it.raw, a: it.a, d: it.d, live: true };
+          stats.grew++;
+        } else if (cont) {
+          st = { raw: it.raw, a: it.a, d: it.d, done: Math.min(cont.done, it.a.length), doneD: Math.min(cont.doneD, it.d.length), live: true };
+          stats.cont++;
+        } else if (seenText.has(it.raw)) {
+          st = { raw: it.raw, a: it.a, d: it.d, done: it.a.length, doneD: it.d.length, live: false };
+          stats.seen++;
+        } else if (it.top >= oldBottom - 1) {
+          st = { raw: it.raw, a: it.a, d: it.d, done: 0, doneD: 0, live: true }; // 아래에 생긴 처음 보는 글 = 새 메시지
+          stats.below++;
+        } else {
+          st = { raw: it.raw, a: it.a, d: it.d, done: it.a.length, doneD: it.d.length, live: false }; // 위에 생긴 글 = 불러온 옛 메시지
+          stats.above++;
         }
         seenText.add(it.raw);
+        if (st.live) {
+          recentLive.unshift(st);
+          if (recentLive.length > 12) recentLive.pop();
+        }
       }
       if (st.live) {
         const end = final ? st.a.length : Math.max(it.same ? st.done : it.cut, st.done);
@@ -251,13 +271,18 @@
     // 지문을 전혀 안 쓰는 캐릭터: 답이 끝난 뒤 긴 대사만 읽는다
     if (final && !msgHadAction && norm(dialogueTail).length >= 80) text = norm(dialogueTail);
     if (final) dialogueTail = '';
-    if (!text) return;
-    const res = analyze(text);
-    if (res.mood) msgMood = res.mood;
-    scene.mood = msgMood;
-    updateScene(res);
-    if (res.events.length) lastEvents = res.events;
-    playEvents(res.events);
+    if (text) {
+      const res = analyze(text);
+      if (res.mood) msgMood = res.mood;
+      scene.mood = msgMood;
+      updateScene(res);
+      if (res.events.length) lastEvents = res.events;
+      playEvents(res.events);
+    }
+    if (final) {
+      msgHadAction = false;
+      msgMood = null;
+    }
   }
 
   // 글이 흘러나오는 동안 0.2초마다 완성된 지문을 읽고, 변화가 0.9초 멈추면 남은 것을 마저 읽는다.
@@ -354,7 +379,7 @@
         tag: b.tagName.toLowerCase(),
         parts: nodes.map((x) => (isAction(x.parentElement) ? 'A:' : 'D:') + x.nodeValue.trim().slice(0, 24)),
       }));
-      reply({ type: 'probe', blocks, scene: { ...scene }, layers: audio.activeLayers(), played: playedLog.slice(), last: lastEvents.map((x) => x.id + ':' + x.text), liveAgo: lastUserAction ? Math.round((Date.now() - lastUserAction) / 1000) : null, audio: audio.ctx ? audio.ctx.state : 'none' });
+      reply({ type: 'probe', blocks, scene: { ...scene }, layers: audio.activeLayers(), played: playedLog.slice(), last: lastEvents.map((x) => x.id + ':' + x.text), liveAgo: lastUserAction ? Math.round((Date.now() - lastUserAction) / 1000) : null, stats: { ...stats }, audio: audio.ctx ? audio.ctx.state : 'none' });
     }
   });
 })();
