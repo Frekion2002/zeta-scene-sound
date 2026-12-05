@@ -177,6 +177,19 @@
         b.onclick = () => stream(parts);
         panel.appendChild(b);
       }
+      // 옛 대화 훑어보기: 위로 스크롤한 상태에서 옛 메시지가 위쪽에 더 붙는다. 소리가 나면 안 된다.
+      const hist = document.createElement('button');
+      hist.textContent = '옛 메시지 불러오기 (소리 안 나야 함)';
+      hist.onclick = () => {
+        for (let k = 0; k < 6; k++) {
+          const old = document.createElement('div');
+          old.className = 'msg';
+          old.innerHTML = '<div class="av"></div><div><div class="name">레아</div><div class="bubble"><p><em>똑똑, 누군가 문을 두드렸다. 천둥이 쳤다. 심장이 쿵 내려앉았다. (' + Date.now() + k + ')</em></p><p>예전 대화</p></div></div>';
+          log.prepend(old);
+        }
+        window.scrollTo(0, 0);
+      };
+      panel.appendChild(hist);
       const sep = document.createElement('b');
       sep.textContent = '소리 검사';
       panel.appendChild(sep);

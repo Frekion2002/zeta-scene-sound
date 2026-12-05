@@ -124,6 +124,7 @@
   function readNew() {
     const action = [];
     const dialogue = [];
+    let changed = null;
     for (const [block, nodes] of collect()) {
       const raw = norm(nodes.map((x) => x.nodeValue).join(''));
       if (!raw) continue;
@@ -150,8 +151,9 @@
       seenText.add(raw);
       if (norm(da)) action.push(norm(da));
       if (norm(dd)) dialogue.push(norm(dd));
+      changed = block;
     }
-    return { action, dialogue };
+    return { action, dialogue, block: changed };
   }
 
   // 지문·내레이션만 읽는다. 대사 속 「비 오면 좋겠다」 같은 말로 장면이 바뀌지 않게 하려는 것.
@@ -162,11 +164,30 @@
     return d.length >= 80 ? d : '';
   }
 
+  // 옛 대화를 훑어보는 중인지. 위로 스크롤하면 제타가 옛 메시지를 더 불러오는데,
+  // 이걸 새 메시지로 착각해 소리를 내면 안 된다(12-05 실기에서 발견). 맨 아래에 있을 때만 연출한다.
+  function scrollBoxOf(el) {
+    for (let cur = el; cur && cur !== document.body; cur = cur.parentElement) {
+      const oy = getComputedStyle(cur).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && cur.scrollHeight > cur.clientHeight + 10) return cur;
+    }
+    return document.scrollingElement;
+  }
+  function browsingHistory(sample) {
+    const jump = document.querySelector('[data-testid="chat-jump-to-latest"]');
+    if (jump && jump.getClientRects().length && getComputedStyle(jump).visibility !== 'hidden') return true;
+    if (!sample) return false;
+    const box = scrollBoxOf(sample);
+    return !!box && box.scrollHeight - box.scrollTop - box.clientHeight > 200;
+  }
+
   let primed = false;
+  let lastBlock = null;
   function scan() {
     fx.ensureMounted();
     const batch = readNew();
     const text = textToRead(batch);
+    if (batch.block) lastBlock = batch.block;
     if (!primed) {
       // 처음 열었을 때: 옛 메시지로는 효과음을 내지 않고, 최근 글로 장면만 맞춘다.
       primed = true;
@@ -175,6 +196,7 @@
       return;
     }
     if (!text) return;
+    if (browsingHistory(lastBlock)) return; // 읽은 것으로만 표시하고 연출은 하지 않는다
     const res = analyze(text);
     updateScene(res, true);
     if (res.events.length) lastEvents = res.events;
@@ -260,7 +282,7 @@
         tag: b.tagName.toLowerCase(),
         parts: nodes.map((x) => (isAction(x.parentElement) ? 'A:' : 'D:') + x.nodeValue.trim().slice(0, 24)),
       }));
-      reply({ type: 'probe', blocks, scene: { ...scene }, layers: audio.activeLayers(), played: playedLog.slice(), audio: audio.ctx ? audio.ctx.state : 'none' });
+      reply({ type: 'probe', blocks, scene: { ...scene }, layers: audio.activeLayers(), played: playedLog.slice(), last: lastEvents.map((x) => x.id + ':' + x.text), browsing: browsingHistory(lastBlock), audio: audio.ctx ? audio.ctx.state : 'none' });
     }
   });
 })();
