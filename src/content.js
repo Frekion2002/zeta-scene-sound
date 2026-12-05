@@ -247,6 +247,14 @@
       if (res.events.length) lastEvents = res.events;
       playEvents(res.events, true);
       reply({ type: 'test', res, scene: { ...scene }, layers: audio.activeLayers(), audio: audio.ctx ? audio.ctx.state : 'none' });
+    } else if (data.zslScene && typeof data.zslScene === 'object') {
+      // 장면을 직접 정한다(소리 비교·시연용). 예: { weather: 'rain', place: null, time: 'night' }
+      unlock();
+      for (const k of ['weather', 'place', 'time', 'mood']) if (k in data.zslScene) scene[k] = data.zslScene[k];
+      audio.setScene(scene);
+      fx.setScene(scene);
+      fx.setLabel(scene);
+      reply({ type: 'scene', scene: { ...scene }, layers: audio.activeLayers() });
     } else if (data.zslProbe) {
       const blocks = [...collect()].slice(-8).map(([b, nodes]) => ({
         tag: b.tagName.toLowerCase(),

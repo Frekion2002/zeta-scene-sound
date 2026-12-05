@@ -339,18 +339,44 @@
     }
 
     _amb_cafe(layer) {
-      // 사람들 웅성거림: 말소리 대역의 잡음을 여러 속도로 흔든다
-      const src = this._loop('pink');
-      layer.nodes.push(src);
-      const g = this._gain(0.26);
-      this._chain(src, this._filter('bandpass', 900, 0.6), g, layer.out);
-      for (const [f, d] of [[0.7, 0.07], [1.3, 0.055], [2.1, 0.045]]) layer.nodes.push(this._lfo(f, d, g.gain));
-      const src2 = this._loop('pink');
-      layer.nodes.push(src2);
-      this._chain(src2, this._filter('bandpass', 2200, 1.2), this._gain(0.07), layer.out);
-      // 가끔 잔이나 식기 부딪히는 소리
-      this._every(layer, 3000, 9000, (t) => {
-        for (const f of [rand(2200, 2600), rand(3600, 4000)]) this._tone(t, 'sine', f, f, 0.018, 0.001, 0.4, layer.out);
+      // 낮은 실내 공기
+      const room = this._loop('brown');
+      layer.nodes.push(room);
+      this._chain(room, this._filter('lowpass', 260), this._gain(0.08), layer.out);
+      // 멀리서 여러 사람이 말하는 소리. 잡음을 통째로 흔들면 바람처럼 들리므로(실기 확인 12-05),
+      // 사람마다 말소리 높이(포먼트) 두 개를 두고 음절 단위로 끊어 짧은 말을 하게 한다.
+      const muffle = this._filter('lowpass', 2600);
+      muffle.connect(layer.out);
+      for (let v = 0; v < 5; v++) {
+        const src = this._loop('pink');
+        layer.nodes.push(src);
+        const f1 = this._filter('bandpass', rand(450, 900), 2.4);
+        const f2 = this._filter('bandpass', rand(1200, 2300), 3);
+        const g = this._gain(0);
+        src.connect(f1).connect(g);
+        src.connect(f2).connect(this._gain(0.5)).connect(g);
+        g.connect(muffle);
+        const level = rand(0.18, 0.34);
+        const speak = () => {
+          if (layer.stopped) return;
+          let s = this.ctx.currentTime + 0.05;
+          const n = Math.floor(rand(3, 10));
+          for (let i = 0; i < n; i++) {
+            const d = rand(0.09, 0.22);
+            f1.frequency.setValueAtTime(rand(420, 950), s);
+            f2.frequency.setValueAtTime(rand(1100, 2400), s);
+            g.gain.setTargetAtTime(level * rand(0.6, 1), s, 0.02);
+            g.gain.setTargetAtTime(0, s + d * 0.75, 0.03);
+            s += d + rand(0.01, 0.06);
+          }
+          const wait = (s - this.ctx.currentTime + rand(0.4, 2.2)) * 1000;
+          layer.timers.add(setTimeout(speak, wait));
+        };
+        layer.timers.add(setTimeout(speak, rand(0, 1500)));
+      }
+      // 잔이나 식기 부딪히는 소리
+      this._every(layer, 1800, 6000, (t) => {
+        for (const f of [rand(2200, 2600), rand(3600, 4000)]) this._tone(t, 'sine', f, f, 0.02, 0.001, 0.4, layer.out);
       });
     }
 
