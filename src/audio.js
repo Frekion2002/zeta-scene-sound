@@ -204,12 +204,12 @@
     setScene(scene) {
       if (!this.ctx) return;
       const want = new Set();
-      const indoor = scene.place === 'indoor' || scene.place === 'cafe';
+      const indoor = scene.place === 'indoor' || scene.place === 'cafe' || scene.place === 'crowd';
       const wet = scene.weather === 'rain' || scene.weather === 'heavyRain' || scene.weather === 'storm';
       if (wet) want.add(`rain:${scene.weather === 'rain' ? 0 : 1}:${indoor ? 1 : 0}`);
       if (scene.weather === 'snow') want.add('snow');
       if (scene.weather === 'wind') want.add('wind');
-      if (scene.place) want.add(scene.place);
+      if (scene.place) want.add(scene.place === 'crowd' ? 'cafe' : scene.place);
       if (scene.time === 'night' && !indoor && !wet && scene.weather !== 'snow') want.add('crickets');
       for (const [key, layer] of this.layers) {
         if (!want.has(key)) this._stopLayer(key, layer);
@@ -548,6 +548,34 @@
       this._tone(t, 'sine', 350, 200, 0.3, 0.001, 0.06, out);
     }
 
+    _sfx_bell(t, out) {
+      // 초인종: 딩(미) - 동(도)
+      for (const [dt, f] of [[0, 659], [0.55, 523]]) {
+        this._tone(t + dt, 'sine', f, f, 0.32, 0.005, 1.3, out);
+        this._tone(t + dt, 'sine', f * 2, f * 2, 0.08, 0.005, 0.8, out);
+        this._tone(t + dt, 'sine', f * 3.01, f * 3.01, 0.04, 0.005, 0.5, out);
+      }
+    }
+
+    _sfx_ding(t, out) {
+      // 메시지 알림음: 짧고 맑은 두 음
+      this._tone(t, 'sine', 1568, 1568, 0.16, 0.003, 0.35, out);
+      this._tone(t + 0.09, 'sine', 2093, 2093, 0.14, 0.003, 0.45, out);
+    }
+
+    _sfx_tap(t, out) {
+      // 잔이나 물건을 탁 내려놓는 소리
+      this._burst(t, 'white', [this._filter('bandpass', 1300, 1.5)], 0.45, 0.001, 0.04, out);
+      this._tone(t, 'sine', 420, 260, 0.25, 0.001, 0.05, out);
+    }
+
+    _sfx_shutter(t, out) {
+      // 카메라 셔터: 찰-칵
+      this._burst(t, 'white', [this._filter('highpass', 2500)], 0.4, 0.001, 0.02, out);
+      this._burst(t + 0.07, 'white', [this._filter('bandpass', 1800, 2)], 0.35, 0.001, 0.03, out);
+      this._tone(t + 0.07, 'square', 900, 600, 0.04, 0.001, 0.02, out);
+    }
+
     _sfx_steps(t, out) {
       for (let i = 0; i < 4; i++) {
         const s = t + i * rand(0.44, 0.52);
@@ -558,7 +586,7 @@
     }
   }
 
-  SceneAudio.SFX = ['knock', 'door', 'slam', 'thunder', 'boom', 'gunshot', 'shatter', 'blade', 'clink', 'heartbeat', 'buzz', 'faint', 'slap', 'steps'];
+  SceneAudio.SFX = ['knock', 'door', 'slam', 'thunder', 'boom', 'gunshot', 'shatter', 'blade', 'clink', 'heartbeat', 'buzz', 'faint', 'slap', 'steps', 'bell', 'ding', 'tap', 'shutter'];
   SceneAudio.LAYERS = ['rain:0:0', 'rain:1:0', 'rain:0:1', 'snow', 'wind', 'sea', 'forest', 'fire', 'cafe', 'city', 'indoor', 'crickets'];
   if (typeof module !== 'undefined' && module.exports) module.exports = SceneAudio;
   global.ZSL_Audio = SceneAudio;

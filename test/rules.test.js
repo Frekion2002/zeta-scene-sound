@@ -75,3 +75,39 @@ test('사건: 총·칼·잔·휴대폰·기절·뺨', () => {
   assert.deepEqual(ids(analyze('그대로 정신을 잃었다.')), ['faint']);
   assert.deepEqual(ids(analyze('짝! 그녀가 뺨을 때렸다.')), ['slap']);
 });
+
+// 실제 제타 플롯 첫 장면 160개로 돌려 보고 찾은 오판과 놓친 곳(12-05). 문장은 바꿔 썼다.
+test('실제 글에서 찾은 오판: 부정, 이름, 저녁 시간, 과장', () => {
+  assert.deepEqual(ids(analyze('노크조차 하지 못하고 문 앞에서 머뭇거렸다.')), []);
+  assert.deepEqual(ids(analyze('짧은 노크와 함께 문을 열자, 아무도 없었다.')), ['knock', 'door'], '「아무도 없었다」는 부정이 아니다');
+  assert.deepEqual(ids(analyze('발소리도 없이 다가왔다. 문이 열리지도 않았다.')), []);
+  assert.equal(analyze('비가 오지 않았다.').weather, null);
+  assert.equal(analyze('서재혁은 웃었다. 서재경이 말했다.').place, null, '사람 이름');
+  assert.equal(analyze('그는 서재로 들어갔다.').place, 'indoor');
+  assert.equal(analyze('오후 6시 알림을 확인했다.').time, null);
+  assert.equal(analyze('숨이 막힐 정도로 화려한 매장이었다.').mood, null);
+});
+
+test('실제 글에서 찾은 놓친 소리: 초인종, 알림음, 탁, 셔터, 쿵쾅, 웅성거림', () => {
+  assert.deepEqual(ids(analyze('밤늦게 초인종이 울렸다.')), ['doorbell']);
+  assert.deepEqual(ids(analyze('띠롱- 전자음이 울리며 창이 떴다.')), ['notify']);
+  assert.deepEqual(ids(analyze('찻잔이 탁, 하고 놓였다. 협탁 위 휴대폰.')), ['tap']);
+  assert.deepEqual(ids(analyze('플래시가 연달아 터졌다.')), ['camera']);
+  assert.deepEqual(ids(analyze('발걸음이 그 자리에 딱 멈춰 섰다.')), [], '딱은 소리가 아니다');
+  assert.deepEqual(ids(analyze('쿵쾅대는 가슴을 애써 눌렀다.')), ['heartbeat']);
+  assert.deepEqual(ids(analyze('휴대폰이 울렸다.')), ['phone']);
+  assert.equal(analyze('웅성거리는 소리가 가득했다.').place, 'crowd');
+});
+
+// 처음 보는 플롯 45개(규칙을 고칠 때 보지 않은 글)로 잰 뒤 찾은 오판(12-05). 문장은 바꿔 썼다.
+test('처음 보는 글에서 찾은 오판: 비유와 가정', () => {
+  const r = analyze('그는 벼락이라도 맞은 듯 굳어 버렸다.');
+  assert.deepEqual(ids(r), [], '비유');
+  assert.equal(r.weather, null);
+  assert.deepEqual(ids(analyze('천둥 같은 목소리로 외쳤다.')), []);
+  assert.deepEqual(ids(analyze('내 뺨을 때리기 위해서? 그럴 리가.')), [], '가정·의문');
+  assert.deepEqual(ids(analyze('문을 열려고 손을 뻗었다.')), []);
+  assert.deepEqual(ids(analyze('심장이 터질 듯 뛰었다.')), ['heartbeat'], '심장 소리는 비유여도 낸다');
+  assert.equal(analyze('신화 속 혼돈과 폭풍, 사막과 전쟁의 이야기.').weather, null, '배경 설명');
+  assert.equal(analyze('폭풍이 몰아치는 밤이었다.').weather, 'wind');
+});

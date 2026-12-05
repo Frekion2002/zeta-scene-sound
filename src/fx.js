@@ -5,7 +5,7 @@
 
   const LABEL = {
     weather: { rain: '비', heavyRain: '폭우', storm: '뇌우', snow: '눈', wind: '바람' },
-    place: { sea: '바다', forest: '숲', fire: '모닥불', cafe: '가게 안', city: '거리', indoor: '실내' },
+    place: { sea: '바다', forest: '숲', fire: '모닥불', cafe: '가게 안', crowd: '북적임', city: '거리', indoor: '실내' },
     time: { night: '밤', dawn: '새벽', sunset: '노을', day: '낮' },
   };
 
@@ -85,7 +85,7 @@
       for (const el of this.root.querySelectorAll('.zsl-time')) el.classList.toggle('zsl-on', el.classList.contains('zsl-time-' + scene.time));
       for (const el of this.root.querySelectorAll('.zsl-mood')) el.classList.toggle('zsl-on', el.classList.contains('zsl-mood-' + scene.mood));
       const w = scene.weather;
-      this.indoor = scene.place === 'indoor' || scene.place === 'cafe';
+      this.indoor = scene.place === 'indoor' || scene.place === 'cafe' || scene.place === 'crowd';
       this.mode = w === 'rain' || w === 'heavyRain' || w === 'storm' || w === 'snow' ? w : null;
       if (this.visual) this._particles(this.mode);
     }
